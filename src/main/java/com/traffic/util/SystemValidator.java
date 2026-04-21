@@ -1,5 +1,6 @@
 package com.traffic.util;
 
+import com.traffic.preprocessing.ImagePreprocessor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,6 +42,9 @@ public class SystemValidator {
     
     // 内存单位转换
     private static final long MB = 1024 * 1024;
+    
+    // 支持的图像扩展名
+    private static final String[] SUPPORTED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp"};
     
     /**
      * 验证系统环境
@@ -197,18 +201,24 @@ public class SystemValidator {
         
         // 5. 检查每个类别的图像数量
         logger.info("[5/6] 检查每个类别的图像数量...");
-        String[] imageExtensions = {".jpg", ".jpeg", ".png", ".bmp"};
         int totalImages = 0;
+        int totalInvalidImages = 0;
         int minImages = Integer.MAX_VALUE;
         int maxImages = 0;
         String minClass = "";
         String maxClass = "";
         
+        // 创建 ImagePreprocessor 用于验证图像有效性
+        ImagePreprocessor imageValidator = new ImagePreprocessor(64, 64, true, false);
+        
         for (File classDir : classDirs) {
-            int imageCount = 0;
+            int validImageCount = 0;
+            int invalidImageCount = 0;
+            
+            // 第一步：按扩展名过滤
             File[] files = classDir.listFiles((d, name) -> {
                 String lowerName = name.toLowerCase();
-                for (String ext : imageExtensions) {
+                for (String ext : SUPPORTED_IMAGE_EXTENSIONS) {
                     if (lowerName.endsWith(ext)) {
                         return true;
                     }
@@ -217,27 +227,57 @@ public class SystemValidator {
             });
             
             if (files != null) {
-                imageCount = files.length;
+                // 第二步：实际验证图像有效性
+                for (File file : files) {
+                    String filePath = file.getAbsolutePath();
+                    if (imageValidator.isValidImage(filePath)) {
+                        validImageCount++;
+                    } else {
+                        invalidImageCount++;
+                        totalInvalidImages++;
+                        logger.warn("类别 {} 中发现无效图像: {}", classDir.getName(), file.getName());
+                    }
+                }
             }
             
-            totalImages += imageCount;
+            totalImages += validImageCount;
             
-            if (imageCount < minImages) {
-                minImages = imageCount;
+            if (validImageCount < minImages) {
+                minImages = validImageCount;
                 minClass = classDir.getName();
             }
-            if (imageCount > maxImages) {
-                maxImages = imageCount;
+            if (validImageCount > maxImages) {
+                maxImages = validImageCount;
                 maxClass = classDir.getName();
             }
             
-            logger.info("  {}: {} 张图像", classDir.getName(), imageCount);
-            
-            if (imageCount == 0) {
-                result.addWarning("类别 " + classDir.getName() + " 没有图像");
-            } else if (imageCount < MIN_IMAGES_PER_CLASS) {
-                result.addWarning("类别 " + classDir.getName() + " 图像数量较少: " + imageCount + " (建议至少" + MIN_IMAGES_PER_CLASS + "张)");
+            // 记录日志
+            if (invalidImageCount > 0) {
+                logger.info("  {}: {} 张有效图像, {} 张无效图像", 
+                    classDir.getName(), validImageCount, invalidImageCount);
+            } else {
+                logger.info("  {}: {} 张图像", classDir.getName(), validImageCount);
             }
+            
+            // 检查图像数量是否足够
+            if (validImageCount == 0) {
+                result.addWarning("类别 " + classDir.getName() + " 没有有效图像");
+            } else if (validImageCount < MIN_IMAGES_PER_CLASS) {
+                result.addWarning("类别 " + classDir.getName() + " 有效图像数量较少: " 
+                    + validImageCount + " (建议至少" + MIN_IMAGES_PER_CLASS + "张)");
+            }
+            
+            // 如果有无效图像，添加警告
+            if (invalidImageCount > 0) {
+                result.addWarning("类别 " + classDir.getName() + " 中存在 " 
+                    + invalidImageCount + " 张无效图像（扩展名正确但格式损坏）");
+            }
+        }
+        
+        // 记录总的无效图像数量
+        if (totalInvalidImages > 0) {
+            result.addWarning("数据目录中共发现 " + totalInvalidImages + " 张无效图像");
+            result.addInfo("建议使用 ImagePreprocessor.cleanDataset() 清理无效图像");
         }
         
         result.addPass("总图像数: " + totalImages);
