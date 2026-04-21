@@ -17,13 +17,38 @@ import java.util.Map;
 public class SystemValidator {
     private static final Logger logger = LoggerFactory.getLogger(SystemValidator.class);
     
+    // 分隔线长度
+    private static final int SEPARATOR_LENGTH = 60;
+    private static final String SEPARATOR = StringUtil.repeat("=", SEPARATOR_LENGTH);
+    
+    // 内存阈值常量 (MB)
+    private static final long MEMORY_THRESHOLD_GOOD = 4096;    // 4GB
+    private static final long MEMORY_THRESHOLD_MIN = 2048;     // 2GB
+    
+    // CPU核心数阈值
+    private static final int CPU_THRESHOLD_GOOD = 4;
+    
+    // 图像数量阈值
+    private static final int MIN_IMAGES_PER_CLASS = 10;
+    
+    // 数据不平衡阈值
+    private static final double IMBALANCE_RATIO_SEVERE = 10.0;
+    private static final double IMBALANCE_RATIO_MODERATE = 5.0;
+    
+    // Java版本要求
+    private static final int JAVA_VERSION_RECOMMENDED = 11;
+    private static final int JAVA_VERSION_MIN = 8;
+    
+    // 内存单位转换
+    private static final long MB = 1024 * 1024;
+    
     /**
      * 验证系统环境
      */
     public static ValidationResult validateEnvironment() {
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         logger.info("系统环境验证");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         
         ValidationResult result = new ValidationResult();
         
@@ -32,34 +57,37 @@ public class SystemValidator {
         String javaVersion = System.getProperty("java.version");
         logger.info("Java版本: {}", javaVersion);
         
-        try {
-            int version = Integer.parseInt(javaVersion.split("\\.")[0]);
-            if (version >= 11) {
-                result.addPass("Java版本: " + javaVersion + " (符合要求)");
+        int parsedVersion = StringUtil.parseJavaVersion(javaVersion);
+        
+        if (parsedVersion >= 0) {
+            if (parsedVersion >= JAVA_VERSION_RECOMMENDED) {
+                result.addPass("Java版本: " + javaVersion + " (符合推荐要求)");
+            } else if (parsedVersion >= JAVA_VERSION_MIN) {
+                result.addWarning("Java版本: " + javaVersion + " (最低要求满足，建议使用Java " + JAVA_VERSION_RECOMMENDED + "+)");
             } else {
-                result.addWarning("Java版本: " + javaVersion + " (建议使用Java 11+)");
+                result.addError("Java版本: " + javaVersion + " (需要Java " + JAVA_VERSION_MIN + "+)");
             }
-        } catch (Exception e) {
+        } else {
             result.addWarning("无法确定Java版本: " + javaVersion);
         }
         
         // 2. 检查可用内存
         logger.info("[2/5] 检查可用内存...");
         Runtime runtime = Runtime.getRuntime();
-        long maxMemory = runtime.maxMemory() / (1024 * 1024);
-        long totalMemory = runtime.totalMemory() / (1024 * 1024);
-        long freeMemory = runtime.freeMemory() / (1024 * 1024);
+        long maxMemory = runtime.maxMemory() / MB;
+        long totalMemory = runtime.totalMemory() / MB;
+        long freeMemory = runtime.freeMemory() / MB;
         
         logger.info("最大可用内存: {} MB", maxMemory);
         logger.info("已分配内存: {} MB", totalMemory);
         logger.info("空闲内存: {} MB", freeMemory);
         
-        if (maxMemory >= 4096) {
+        if (maxMemory >= MEMORY_THRESHOLD_GOOD) {
             result.addPass("可用内存充足: " + maxMemory + " MB");
-        } else if (maxMemory >= 2048) {
-            result.addWarning("可用内存一般: " + maxMemory + " MB (建议4GB+)");
+        } else if (maxMemory >= MEMORY_THRESHOLD_MIN) {
+            result.addWarning("可用内存一般: " + maxMemory + " MB (建议" + (MEMORY_THRESHOLD_GOOD / 1024) + "GB+)");
         } else {
-            result.addError("可用内存不足: " + maxMemory + " MB (至少需要2GB)");
+            result.addError("可用内存不足: " + maxMemory + " MB (至少需要" + (MEMORY_THRESHOLD_MIN / 1024) + "GB)");
         }
         
         // 3. 检查处理器核心数
@@ -67,10 +95,10 @@ public class SystemValidator {
         int availableProcessors = runtime.availableProcessors();
         logger.info("可用处理器核心数: {}", availableProcessors);
         
-        if (availableProcessors >= 4) {
+        if (availableProcessors >= CPU_THRESHOLD_GOOD) {
             result.addPass("处理器核心数充足: " + availableProcessors);
         } else {
-            result.addWarning("处理器核心数较少: " + availableProcessors + " (建议4核+)");
+            result.addWarning("处理器核心数较少: " + availableProcessors + " (建议" + CPU_THRESHOLD_GOOD + "核+)");
         }
         
         // 4. 检查操作系统
@@ -92,9 +120,9 @@ public class SystemValidator {
         
         // 输出结果摘要
         logger.info("");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         logger.info("环境验证结果");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         
         result.printSummary();
         
@@ -106,9 +134,9 @@ public class SystemValidator {
      */
     public static DataValidationResult validateDataDirectory(String dataDir, int expectedClasses) {
         logger.info("");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         logger.info("数据目录验证");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         logger.info("数据目录: {}", dataDir);
         logger.info("预期类别数: {}", expectedClasses);
         logger.info("");
@@ -207,8 +235,8 @@ public class SystemValidator {
             
             if (imageCount == 0) {
                 result.addWarning("类别 " + classDir.getName() + " 没有图像");
-            } else if (imageCount < 10) {
-                result.addWarning("类别 " + classDir.getName() + " 图像数量较少: " + imageCount + " (建议至少10张)");
+            } else if (imageCount < MIN_IMAGES_PER_CLASS) {
+                result.addWarning("类别 " + classDir.getName() + " 图像数量较少: " + imageCount + " (建议至少" + MIN_IMAGES_PER_CLASS + "张)");
             }
         }
         
@@ -221,10 +249,10 @@ public class SystemValidator {
         double avgImages = (double) totalImages / classDirs.length;
         double imbalanceRatio = (double) maxImages / Math.max(1, minImages);
         
-        if (imbalanceRatio > 10.0) {
+        if (imbalanceRatio > IMBALANCE_RATIO_SEVERE) {
             result.addWarning("数据严重不平衡: 最大/最小类别比例 = " + String.format("%.2f", imbalanceRatio));
             result.addInfo("建议使用数据增强或类别加权来缓解不平衡问题");
-        } else if (imbalanceRatio > 5.0) {
+        } else if (imbalanceRatio > IMBALANCE_RATIO_MODERATE) {
             result.addWarning("数据轻度不平衡: 最大/最小类别比例 = " + String.format("%.2f", imbalanceRatio));
         } else {
             result.addPass("数据相对平衡: 最大/最小类别比例 = " + String.format("%.2f", imbalanceRatio));
@@ -238,9 +266,9 @@ public class SystemValidator {
         
         // 输出结果摘要
         logger.info("");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         logger.info("数据验证结果");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         
         result.printSummary();
         
@@ -259,9 +287,9 @@ public class SystemValidator {
         
         // 输出最终建议
         logger.info("");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         logger.info("最终建议");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         
         if (envResult.hasErrors() || !dataResult.isValid()) {
             logger.error("【需要修复的问题】");

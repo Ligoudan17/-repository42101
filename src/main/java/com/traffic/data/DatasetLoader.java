@@ -21,6 +21,9 @@ import java.util.*;
 public class DatasetLoader {
     private static final Logger logger = LoggerFactory.getLogger(DatasetLoader.class);
     
+    // 支持的图像扩展名
+    private static final String[] SUPPORTED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp"};
+    
     private final ImagePreprocessor preprocessor;
     private final ImageAugmenter augmenter;
     private final Map<String, Integer> classMapping;
@@ -153,6 +156,7 @@ public class DatasetLoader {
     
     /**
      * 加载目录下的所有图像路径
+     * 不仅检查扩展名，还验证实际的图像格式有效性
      */
     private List<String> loadImagePaths(String dirPath) {
         List<String> imagePaths = new ArrayList<>();
@@ -162,10 +166,10 @@ public class DatasetLoader {
             return imagePaths;
         }
         
-        String[] extensions = {".jpg", ".jpeg", ".png", ".bmp"};
+        // 第一步：按扩展名过滤
         File[] files = dir.listFiles((d, name) -> {
             String lowerName = name.toLowerCase();
-            for (String ext : extensions) {
+            for (String ext : SUPPORTED_IMAGE_EXTENSIONS) {
                 if (lowerName.endsWith(ext)) {
                     return true;
                 }
@@ -174,8 +178,21 @@ public class DatasetLoader {
         });
         
         if (files != null) {
+            // 第二步：验证实际的图像有效性
+            int skippedCount = 0;
             for (File file : files) {
-                imagePaths.add(file.getAbsolutePath());
+                String filePath = file.getAbsolutePath();
+                // 使用 ImagePreprocessor 验证图像是否有效
+                if (preprocessor.isValidImage(filePath)) {
+                    imagePaths.add(filePath);
+                } else {
+                    skippedCount++;
+                    logger.warn("跳过无效图像文件: {}", filePath);
+                }
+            }
+            
+            if (skippedCount > 0) {
+                logger.info("目录 {} 中跳过 {} 张无效图像", dirPath, skippedCount);
             }
         }
         

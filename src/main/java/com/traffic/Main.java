@@ -6,6 +6,7 @@ import com.traffic.preprocessing.ImageAugmenter;
 import com.traffic.preprocessing.ImagePreprocessor;
 import com.traffic.training.ModelOptimizer;
 import com.traffic.training.ModelTrainer;
+import com.traffic.util.StringUtil;
 import org.nd4j.evaluation.classification.Evaluation;
 import org.nd4j.linalg.api.ndarray.INDArray;
 import org.nd4j.linalg.dataset.DataSet;
@@ -24,6 +25,10 @@ import java.util.Scanner;
 public class Main {
     private static final Logger logger = LoggerFactory.getLogger(Main.class);
     
+    // 分隔线长度和分隔符
+    private static final int SEPARATOR_LENGTH = 60;
+    private static final String SEPARATOR = StringUtil.repeat("=", SEPARATOR_LENGTH);
+    
     // 默认配置参数
     private static final int DEFAULT_IMAGE_WIDTH = 64;
     private static final int DEFAULT_IMAGE_HEIGHT = 64;
@@ -37,10 +42,10 @@ public class Main {
     private static final int DEFAULT_AUGMENT_COUNT = 3;
     
     public static void main(String[] args) {
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         logger.info("交通标志识别系统启动");
         logger.info("基于CNN深度学习网络");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         
         // 解析命令行参数
         if (args.length == 0) {
@@ -274,9 +279,9 @@ public class Main {
      */
     private static void showSystemInfo() {
         logger.info("");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         logger.info("系统信息");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         logger.info("");
         logger.info("【项目概述】");
         logger.info("项目名称: 交通标志识别系统");
@@ -322,7 +327,7 @@ public class Main {
         logger.info("【支持的图像格式】");
         logger.info("JPG, JPEG, PNG, BMP");
         logger.info("");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
     }
     
     /**
@@ -415,9 +420,9 @@ public class Main {
     private static void trainModel(String dataDir, String modelType, int epochs, int batchSize,
                                    double learningRate, double dropoutRate, int augmentCount) throws IOException {
         logger.info("");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         logger.info("开始训练模型");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         logger.info("数据目录: {}", dataDir);
         logger.info("模型类型: {}", modelType);
         logger.info("训练轮数: {}", epochs);
@@ -498,9 +503,9 @@ public class Main {
         
         // 输出训练结果
         logger.info("");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         logger.info("训练完成");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         logger.info("");
         logger.info("【训练结果】");
         logger.info("最佳验证准确率: {:.2f}% (Epoch {})",
@@ -536,8 +541,8 @@ public class Main {
         }
         
         logger.info("");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
         logger.info("训练流程结束");
-        logger.info("=" .repeat(60));
+        logger.info(SEPARATOR);
     }
 }

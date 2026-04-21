@@ -24,6 +24,12 @@ import java.util.List;
 public class ImagePreprocessor {
     private static final Logger logger = LoggerFactory.getLogger(ImagePreprocessor.class);
     
+    // 支持的图像扩展名（用于文件过滤）
+    private static final String[] SUPPORTED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp"};
+    
+    // 图像扩展名正则表达式模式
+    private static final String IMAGE_EXTENSION_PATTERN = ".*\\.(jpg|jpeg|png|bmp)$";
+    
     private final int targetWidth;
     private final int targetHeight;
     private final boolean normalize;
@@ -192,7 +198,7 @@ public class ImagePreprocessor {
         
         List<Path> imagePaths = Files.walk(dirPath)
             .filter(Files::isRegularFile)
-            .filter(p -> p.toString().toLowerCase().matches(".*\\.(jpg|jpeg|png|bmp)$"))
+            .filter(p -> p.toString().toLowerCase().matches(IMAGE_EXTENSION_PATTERN))
             .toList();
         
         for (Path path : imagePaths) {
